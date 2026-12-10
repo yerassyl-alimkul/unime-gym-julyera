@@ -550,12 +550,13 @@ function openDay(k){const b=bkOf[k],d=pk(k),pl=plan[wdOf(d)],s=stOf(b);
   <div class="sh-h"><div class="t">${fmtDFull(k)}<div class="muted small" style="font-family:var(--font-text);font-weight:400;margin-top:4px">${b.time} · ${b.gym}${s=='att'?' · был ✓':s=='miss'?' · пропуск':''}</div></div><button class="ib" onclick="closeAll()">${IC.x}</button></div>
   ${s=='pend'||s=='today'?`<div class="card" style="margin-bottom:12px"><div class="small muted" style="margin-bottom:8px">${s=='pend'?'Тренировка прошла. Ты был?':'Отметь после тренировки:'}</div><div class="row"><button class="btn good sm grow" onclick="mark('${k}',true)">Был ✓</button><button class="btn alt sm grow" onclick="mark('${k}',false)">Не был</button></div></div>`:''}
   ${s=='att'||s=='miss'?`<button class="btn alt sm" style="margin-bottom:12px" onclick="mark('${k}',${s=='att'?'false':'true'})">Изменить отметку</button>`:''}
-  ${canCancel?`<button class="btn alt sm" id="cx" style="margin-bottom:12px;color:var(--danger)">Отменить запись</button>`:''}
+  ${canCancel?`<div class="row" style="margin-bottom:12px"><button class="btn sm grow" id="fr">Другое время</button><button class="btn alt sm grow" id="cx" style="color:var(--danger)">Отменить запись</button></div>`:''}
   <div class="row" style="margin:8px 0"><b style="font-family:var(--font-display);font-size:15px" class="grow">${pl?pl.name:'Без плана'}</b><span class="muted small">${pl?pl.items.length+' упр.':''}</span></div>
   ${pl&&pl.items.length?`<div class="list">${pl.items.map((it,i)=>exRow(it,i)).join('')}</div>`:`<div class="card muted">На этот день нет упражнений.</div><button class="btn" style="margin-top:10px" onclick="selWd=${wdOf(d)};closeAll();go('plan')">Собрать план</button>`}
   ${pl&&pl.items.length?mapPair(m=>levelDay(pl,m)):''}`,
    mount:el=>{el.querySelectorAll('[data-ex]').forEach(r=>r.onclick=()=>openEx(r.dataset.ex));
-     const c=el.querySelector('#cx');if(c)c.onclick=()=>confirmCancel(b)}})}
+     const c=el.querySelector('#cx');if(c)c.onclick=()=>confirmCancel(b);
+     const f=el.querySelector('#fr');if(f)f.onclick=()=>openFree(k)}})}
 function mark(k,v){att[k]=v;saveAtt();if(LIVE){const b=bkOf[k];api({action:'mark',lid:b.lid,sid:b.sid,date:k,status:v?'was':'missed'}).catch(()=>toast('Не удалось сохранить отметку'))}stack.pop();toast(v?'Серия растёт 🔥':'Серия сброшена');draw();rCal();openDay(k)}
 window.mark=mark;window.openDay=openDay;window.closeAll=closeAll;window.back=back;
 const levelDay=(pl,m)=>{let L=0;for(const it of pl.items){const e=EM[it.id];L=Math.max(L,level(e,m))}return L};
@@ -615,6 +616,7 @@ function schedHtml(){if(!LIVE||!SCH)return '';
   const rows=occurrences().map(o=>{const al=o.st=='full'?altsOf(o):[];
     return `<div class="lr sch ${o.st}"><div class="lr-main"><div class="lr-t">${fmtDFull(o.date)} · ${o.other?o.booked.time+' · '+o.booked.gym:o.r.start+' · '+(GN[o.r.sid]||'')}</div><div class="lr-s${o.st=='full'?' warn':''}">${o.other?'Записан на '+o.booked.time+' (в графике '+o.r.start+')':txt[o.st]}${o.st=='full'&&!al.length?'. Свободного времени в этот день нет':''}</div>
       ${o.st=='full'?`<div class="alts">${al.map(s=>`<button class="chip" data-bk="${slotRef(s)}">${s.start} · ${GN[s.sid]}</button>`).join('')}<button class="chip" data-day="${o.date}">Другой день</button></div>`:''}</div>
+      ${o.st=='booked'||o.other?`<div class="alts"><button class="chip" data-f="${o.date}">Другое время</button></div>`:''}</div>
       ${o.st=='booked'||o.other?`<button class="lr-a on" data-d="${o.date}" aria-label="Открыть">${IC.ok}</button>`:''}</div>`}).join('');
   return `${hd}<div class="small muted" style="margin:-4px 0 10px">${rl}${SCH.auto_on?'':' · автозапись выключена'}</div>${rows?`<div class="list">${rows}</div>`:''}`}
 function pickDay(from){sheet({html:()=>{const days=[];for(let i=1;i<=10;i++){const k=dkey(from,i),n=SCH.slots.filter(s=>s.date==k&&slotFree(s)).length;days.push([k,n])}
@@ -624,7 +626,7 @@ function pickDay(from){sheet({html:()=>{const days=[];for(let i=1;i<=10;i++){con
 function openFree(date){sheet({html:()=>{const sl=SCH.slots.filter(s=>s.date==date),gyms=[...new Set(sl.map(s=>s.sid))];
   return `<div class="sh-h"><div class="t">${fmtDFull(date)}<div class="muted small" style="font-family:var(--font-text);font-weight:400;margin-top:4px">Свободное время</div></div><button class="ib" onclick="closeAll()">${IC.x}</button></div>
   ${activeBk()?`<div class="card" style="margin-bottom:12px;font-size:13.5px">Сайт даёт одну активную запись: сейчас у тебя <b>${fmtDFull(activeBk().date)} · ${activeBk().time}</b>. Новую можно сделать после неё или перенести запись на другое время.</div>`:''}
-  ${sl.length?gyms.map(g=>`<h3>${GN[g]||'UNIME'}</h3><div class="list">${sl.filter(s=>s.sid==g).map(s=>{const ok=slotFree(s);return `<div class="lr"><div class="lr-main"><div class="lr-t">${s.start}–${s.end}</div><div class="lr-s">${ok?`мест: ${s.free} из ${s.max}`:'мест нет'}</div></div>${ok?`<button class="btn sm" data-bk="${slotRef(s)}">${activeBk()?'Перенести':'Записаться'}</button>`:'<span class="muted small">занято</span>'}</div>`}).join('')}</div>`).join(''):`<div class="card muted">На этот день слотов пока нет. Запись открывается за несколько дней.</div>`}`},
+  ${sl.length?gyms.map(g=>`<h3>${GN[g]||'UNIME'}</h3><div class="list">${sl.filter(s=>s.sid==g).map(s=>{const ok=slotFree(s),own=BK_.some(b=>b.date==s.date&&b.lid==s.lid&&b.sid==s.sid&&!isOver(b));return `<div class="lr"><div class="lr-main"><div class="lr-t">${s.start}–${s.end}</div><div class="lr-s">${own?'Ты записан сюда':ok?`мест: ${s.free} из ${s.max}`:'мест нет'}</div></div>${own?'<span class="muted small">твоя запись ✓</span>':ok?`<button class="btn sm" data-bk="${slotRef(s)}">${activeBk()?'Перенести':'Записаться'}</button>`:'<span class="muted small">занято</span>'}</div>`}).join('')}</div>`).join(''):`<div class="card muted">На этот день слотов пока нет. Запись открывается за несколько дней.</div>`}`},
   mount:el=>el.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>confirmBook(b.dataset.bk))})}
 /* Редактор графика автозаписи */
 const WDL=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
